@@ -10,11 +10,15 @@ if (!file || !out) { console.error("Usage: node extract_layers.cjs <file.psd> <o
 fs.mkdirSync(out, { recursive: true });
 const psd = agp.readPsd(fs.readFileSync(file), { useImageData: true, skipThumbnail: true });
 const info = [];
+const used = new Set();
 function walk(list, parent) {
   for (const l of list || []) {
     const name = parent ? parent + " - " + l.name : l.name;
     if (l.children) { walk(l.children, name); continue; }
-    const safe = name.replace(/[\/\\:*?"<>|]/g, "_");
+    let safe = name.replace(/[\/\\:*?"<>|]/g, "_");
+    // Windows/macOS file names are case-insensitive: "4 - Timer" (text) would overwrite "4 - timer" (icon).
+    while (used.has(safe.toLowerCase())) safe += "_2";
+    used.add(safe.toLowerCase());
     if (l.imageData && l.imageData.width) fs.writeFileSync(path.join(out, safe + ".png"), png(l.imageData.width, l.imageData.height, l.imageData.data));
     info.push({ name, x: l.left, y: l.top, w: l.right - l.left, h: l.bottom - l.top, opacity: l.opacity, blend: l.blendMode, hidden: l.hidden,
       fill: l.vectorFill, stroke: l.vectorStroke, origination: l.vectorOrigination, effects: l.effects, fillOpacity: l.fillOpacity, placed: l.placedLayer && { type: l.placedLayer.type } });
